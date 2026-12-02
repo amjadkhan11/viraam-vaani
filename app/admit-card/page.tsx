@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
-import { Mail, Search, Printer, FileText, ShieldAlert, RefreshCw } from "lucide-react";
+import { Mail, Search, Printer, FileText, RefreshCw, AlertCircle } from "lucide-react";
 
 export default function StudentAdmitCardPortal() {
   const router = useRouter();
@@ -36,8 +36,8 @@ export default function StudentAdmitCardPortal() {
       Swal.fire({
         icon: "warning",
         title: "Access Denied 🔒",
-        text: "Aap sirf apne registered account ka Admit Card dekh sakte hain!",
-        customClass: { popup: "rounded-3xl bg-white text-slate-900 border border-blue-500" }
+        text: "You can only view the Admit Card for your registered account!",
+        customClass: { popup: "rounded-3xl bg-white text-slate-900 border border-blue-500" },
       });
       setEmail(loggedInEmail);
       return;
@@ -49,9 +49,9 @@ export default function StudentAdmitCardPortal() {
     try {
       const res = await fetch("/api/admit-cards/verify", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${localStorage.getItem("token")}`
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
         body: JSON.stringify({ email: email.trim() }),
       });
@@ -64,16 +64,16 @@ export default function StudentAdmitCardPortal() {
         Swal.fire({
           icon: "error",
           title: "Not Found",
-          text: result.error || "Aapka Admit Card nahi mila.",
-          customClass: { popup: "rounded-3xl bg-white text-slate-900 border border-blue-500" }
+          text: result.error || "Your Admit Card was not found.",
+          customClass: { popup: "rounded-3xl bg-white text-slate-900 border border-blue-500" },
         });
       }
     } catch (error) {
-      Swal.fire({ 
-        icon: "error", 
-        title: "Server Error", 
-        text: "Kuch galat hua. Kripya dubara koshish karein.",
-        customClass: { popup: "rounded-3xl bg-white text-slate-900" }
+      Swal.fire({
+        icon: "error",
+        title: "Server Error",
+        text: "Something went wrong. Please try again.",
+        customClass: { popup: "rounded-3xl bg-white text-slate-900 border border-blue-500" },
       });
     } finally {
       setLoading(false);
@@ -86,31 +86,40 @@ export default function StudentAdmitCardPortal() {
 
   if (pageLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-white to-blue-50 text-slate-900">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-100 text-slate-900">
         <RefreshCw className="animate-spin text-blue-700 mb-2" size={32} />
-        <p className="font-bold text-slate-700 uppercase tracking-wider text-xs">Aapki details verify ho rahi hain...</p>
+        <p className="font-bold text-slate-700 uppercase tracking-wider text-xs">
+          Verifying your details...
+        </p>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-white to-blue-50 p-4 md:p-6 text-slate-900 flex flex-col items-center print-wrapper relative overflow-hidden font-sans">
-      
-      {/* Light Mesh Accent Blurs (Hero Blue Theme) */}
-      <div className="absolute top-20 left-20 h-80 w-80 rounded-full bg-blue-300/20 blur-3xl pointer-events-none print:hidden" />
-      <div className="absolute bottom-20 right-20 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl pointer-events-none print:hidden" />
+  // Only subjects fetched from Excel/Database will be displayed (no fallback)
+  const scheduleList = Array.isArray(admitCardData?.subjects)
+    ? admitCardData.subjects
+    : [];
 
+  const primaryDateDisplay =
+    scheduleList.length > 0
+      ? `${scheduleList[0].date}${scheduleList[0].day ? ` (${scheduleList[0].day})` : ""}`
+      : admitCardData?.examDate
+      ? `${admitCardData.examDate}${admitCardData?.examDay ? ` (${admitCardData.examDay})` : ""}`
+      : "—";
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-white to-blue-50 p-4 md:p-6 text-slate-900 flex flex-col items-center font-sans">
       {/* SEARCH CARD */}
-      <div className="w-full max-w-xl bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xl mb-6 print:hidden relative z-10">
+      <div className="w-full max-w-xl bg-white rounded-3xl border border-slate-200 p-6 shadow-xl mb-6 print:hidden">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 bg-blue-50 border border-blue-200 text-blue-700 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-sm">
+          <div className="w-12 h-12 bg-blue-50 border border-blue-200 text-blue-700 rounded-2xl flex items-center justify-center mx-auto mb-3">
             <FileText size={24} />
           </div>
           <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-wide">
             DOWNLOAD <span className="text-blue-700">ADMIT CARD</span>
           </h1>
-          <p className="text-xs font-bold text-blue-700 bg-blue-100/80 border border-blue-200 px-3 py-1.5 rounded-lg inline-block mt-2 shadow-sm">
-            Enter your email to Download admit card.
+          <p className="text-xs font-bold text-blue-700 bg-blue-100/80 border border-blue-200 px-3 py-1.5 rounded-lg inline-block mt-2">
+            Enter your email to download your admit card.
           </p>
         </div>
 
@@ -123,16 +132,18 @@ export default function StudentAdmitCardPortal() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 focus:border-blue-700 outline-none rounded-xl py-3.5 pl-12 pr-4 text-sm text-slate-900 font-medium transition-all shadow-sm"
+              className="w-full bg-slate-50 border border-slate-200 focus:border-blue-700 outline-none rounded-xl py-3.5 pl-12 pr-4 text-sm text-slate-900 font-medium"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-500 font-bold text-sm tracking-wide text-white flex items-center justify-center gap-2 hover:scale-[1.02] transition-all active:scale-[0.99] disabled:opacity-50 shadow-md cursor-pointer border-none outline-none"
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-500 font-bold text-sm tracking-wide text-white flex items-center justify-center gap-2 hover:scale-[1.01] transition-all disabled:opacity-50 shadow-md cursor-pointer"
           >
-            {loading ? "FETCHING RECORD..." : (
+            {loading ? (
+              "FETCHING RECORD..."
+            ) : (
               <>
                 <Search size={16} /> VIEW ADMIT CARD
               </>
@@ -143,308 +154,351 @@ export default function StudentAdmitCardPortal() {
 
       {/* DIGITAL ADMIT CARD VIEW */}
       {admitCardData && (
-        <div className="w-full max-w-4xl flex flex-col items-center animate-fadeIn printable-area relative z-10">
-          
-          {/* Quick Print Action Bar */}
-          <div className="w-full bg-white border border-slate-200/80 rounded-2xl p-3 mb-4 flex items-center justify-between shadow-md print:hidden">
+        <div className="w-full max-w-4xl flex flex-col items-center animate-fadeIn printable-area">
+          {/* Print Action Bar */}
+          <div className="w-full bg-white border border-slate-200 rounded-2xl p-3 mb-4 flex items-center justify-between shadow-md print:hidden">
             <span className="text-xs text-blue-700 font-semibold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" /> Verify all information before printing.
             </span>
             <button
               onClick={handlePrint}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-500 text-xs font-bold text-white tracking-wide transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer border-none outline-none"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white tracking-wide transition-all shadow-md cursor-pointer"
             >
               <Printer size={14} /> PRINT / SAVE AS PDF
             </button>
           </div>
 
-          {/* PRINTABLE ADMIT CARD */}
-          <div className="admit-card-container w-full bg-white text-slate-900 rounded-2xl p-6 md:p-8 border-4 border-double border-blue-700 shadow-xl font-sans relative overflow-hidden print:border-2 print:border-blue-700 print:p-5 print:shadow-none print:rounded-none">
-            
-            {/* Background Watermark */}
-            <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] pointer-events-none select-none z-0 overflow-hidden watermark-container">
-              <h1 className="text-6xl md:text-8xl font-black tracking-widest text-slate-900 -rotate-12 uppercase text-center whitespace-nowrap">
+          {/* OUTER ROUNDED BLUE BORDER ADMIT CARD SHEET */}
+          <div className="admit-card-sheet w-full bg-white text-slate-900 border-[2.5px] border-[#1d4ed8] rounded-2xl p-5 md:p-7 shadow-xl relative overflow-hidden">
+            {/* Diagonal Watermark */}
+            <div className="absolute inset-0 flex items-center justify-center opacity-[0.045] pointer-events-none select-none z-0">
+              <span className="text-6xl md:text-8xl font-black tracking-widest uppercase -rotate-12 whitespace-nowrap text-slate-900">
                 VIRAAM VAANI
-              </h1>
+              </span>
             </div>
 
             <div className="relative z-10">
-              {/* Header */}
-              <div className="flex flex-row items-center justify-between border-b-[3px] border-blue-700 pb-3 mb-4 header-section">
-                <div className="flex items-center flex-1 relative">
-                  {/* Logo */}
-                  <div className="w-14 h-14 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-sm print:w-12 print:h-12">
-                    <img
-                      src="/images/logo.jpeg"
-                      alt="Logo"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-
-                  {/* Center Title */}
-                  <div className="absolute left-1/2 -translate-x-1/2 text-center">
-                    <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-slate-900">
-                      VIRAAM VAANI
-                    </h2>
-                    <p className="text-[10px] md:text-xs text-blue-700 font-bold uppercase tracking-wider">
-                      Official Examination Admit Card
-                    </p>
-                  </div>
+              {/* TOP HEADER */}
+              <div className="flex items-center justify-between gap-3 pb-4 border-b-[2.5px] border-[#1d4ed8]">
+                {/* Rounded Square Logo Box */}
+                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl border border-slate-200 bg-white shadow-sm p-1.5 flex items-center justify-center overflow-hidden shrink-0">
+                  <img
+                    src="/images/logo.jpeg"
+                    alt="Viraam Vaani Logo"
+                    className="w-full h-full object-contain rounded-xl"
+                  />
                 </div>
 
-                <div className="text-right">
-                  <span className="inline-block px-2.5 py-1 bg-blue-100 text-blue-700 text-[9px] font-black rounded-md uppercase tracking-widest border border-blue-200">
+                {/* Center Brand & Subtitle */}
+                <div className="text-center flex-1">
+                  <h2 className="text-xl md:text-2xl font-black tracking-wide uppercase text-slate-900 leading-tight">
+                    VIRAAM VAANI
+                  </h2>
+                  <p className="text-[11px] md:text-xs font-extrabold tracking-widest uppercase text-[#1d4ed8] mt-0.5">
+                    OFFICIAL EXAMINATION ADMIT CARD
+                  </p>
+                </div>
+
+                {/* Right Original Pass Pill + Ref */}
+                <div className="text-right shrink-0">
+                  <div className="inline-block bg-blue-50 border border-blue-200 text-[#1d4ed8] text-[10px] md:text-[11px] font-extrabold px-3 py-1 rounded-lg tracking-wider uppercase">
                     ORIGINAL PASS
-                  </span>
-                  <p className="text-[11px] font-bold text-slate-700 mt-1">Ref: <span className="font-mono text-blue-700">{admitCardData.registrationNo || 'N/A'}</span></p>
+                  </div>
+                  <p className="text-xs font-bold text-slate-700 mt-1.5">
+                    Ref:{" "}
+                    <span className="text-[#1d4ed8] font-extrabold">
+                      {admitCardData.registrationNo || admitCardData.admitCardNo || "—"}
+                    </span>
+                  </p>
                 </div>
               </div>
 
-              {/* Photo & Details Section */}
-              <div className="flex flex-row gap-4 items-start mb-4 photo-details-row">
-                <div className="card-sections-wrapper flex flex-col md:flex-row gap-4 flex-grow text-xs">
-                  
-                  {/* Student Details */}
-                  <div className="student-box flex-1 border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 relative overflow-hidden">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-blue-700"></div>
-                    <h3 className="text-[11px] font-black text-blue-700 uppercase tracking-widest border-b border-slate-200 pb-1 mb-2">
-                      Student Particulars
-                    </h3>
-                    <div className="space-y-1">
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Full Name:</strong> <span className="font-black text-slate-900 text-xs uppercase">{admitCardData.studentName}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Roll Number:</strong> <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1 py-0.2 rounded">{admitCardData.rollNumber}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Reg Number:</strong> <span className="font-medium text-slate-800 font-mono">{admitCardData.registrationNo || "—"}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Parent Name:</strong> <span className="font-medium text-slate-800 uppercase">{admitCardData.parentName || "—"}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Date of Birth:</strong> <span className="font-medium text-slate-800">{admitCardData.dob}</span></p>
-                      <p className="flex justify-between"><strong className="text-slate-500 font-medium">Class:</strong> <span className="font-bold text-slate-900">{admitCardData.batch}</span></p>
+              {/* 3-COLUMN TOP CARDS: STUDENT PARTICULARS | EXAMINATION LOGISTICS | PHOTO */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-5">
+                {/* Card 1: STUDENT PARTICULARS */}
+                <div className="md:col-span-5 bg-slate-50/60 border border-slate-200 border-l-[3.5px] border-l-[#1d4ed8] rounded-xl p-4 shadow-2xs">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#1d4ed8] mb-3">
+                    STUDENT PARTICULARS
+                  </h3>
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Full Name:</span>
+                      <span className="font-black uppercase text-slate-900 text-right">
+                        {admitCardData.studentName || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Roll Number:</span>
+                      <span className="bg-blue-50 text-[#1d4ed8] font-extrabold px-2 py-0.5 rounded font-mono">
+                        {admitCardData.rollNumber || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Reg Number:</span>
+                      <span className="font-bold text-slate-800 font-mono">
+                        {admitCardData.registrationNo || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Parent Name:</span>
+                      <span className="font-bold text-slate-800 uppercase text-right">
+                        {admitCardData.parentName || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Date of Birth:</span>
+                      <span className="font-bold text-slate-800">
+                        {admitCardData.dob || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Class:</span>
+                      <span className="font-extrabold text-slate-900 text-right">
+                        {admitCardData.batch || "—"}
+                      </span>
                     </div>
                   </div>
-
-                  {/* Exam Details */}
-                  <div className="logistics-box flex-1 border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 relative overflow-hidden">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                    <h3 className="text-[11px] font-black text-blue-700 uppercase tracking-widest border-b border-slate-200 pb-1 mb-2">
-                      Examination Logistics
-                    </h3>
-                    <div className="space-y-1">
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Exam Name:</strong> <span className="font-bold text-slate-900">{admitCardData.examName}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Date:</strong> <span className="font-bold text-blue-700">{admitCardData.examDate} ({admitCardData.examDay})</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Time:</strong> <span className="font-semibold text-slate-800">{admitCardData.examTime}</span></p>
-                      <p className="flex justify-between border-b border-slate-100 pb-0.5"><strong className="text-slate-500 font-medium">Reporting:</strong> <span className="font-bold text-rose-700 bg-rose-50 px-1 rounded">{admitCardData.reportingTime}</span></p>
-                      <p className="flex justify-between"><strong className="text-slate-500 font-medium">Duration:</strong> <span className="font-medium text-slate-800">{admitCardData.duration}</span></p>
-                    </div>
-                  </div>
-
                 </div>
 
-                {/* Photo Box */}
-                <div className="w-28 h-36 border-2 border-dashed border-slate-300 bg-slate-50 rounded-xl flex flex-col items-center justify-center p-2 text-center shrink-0 photo-box-container select-none">
-                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider leading-tight">
-                    Affix Passport Size Photograph Here
-                  </span>
-                  <span className="text-[8px] text-slate-400 mt-1.5 block font-medium">
-                    (Self Attested)
-                  </span>
+                {/* Card 2: EXAMINATION LOGISTICS */}
+                <div className="md:col-span-5 bg-slate-50/60 border border-slate-200 border-l-[3.5px] border-l-[#1d4ed8] rounded-xl p-4 shadow-2xs">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#1d4ed8] mb-3">
+                    EXAMINATION LOGISTICS
+                  </h3>
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex justify-between items-start gap-3">
+                      <span className="text-slate-500 font-medium shrink-0">Exam Name:</span>
+                      <span className="font-black text-slate-900 text-right leading-snug">
+                        {admitCardData.examName || "BSEB Matric Model Exam - 2027"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Date:</span>
+                      <span className="font-extrabold text-[#1d4ed8] text-right">
+                        {primaryDateDisplay}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Time:</span>
+                      <span className="font-extrabold text-slate-900">
+                        {admitCardData.examTime || "2.00PM - 5.00PM"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Reporting:</span>
+                      <span className="bg-rose-50 text-rose-600 font-extrabold px-2 py-0.5 rounded">
+                        {admitCardData.reportingTime || "1.30 PM"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-500 font-medium">Duration:</span>
+                      <span className="font-bold text-slate-800 text-right">
+                        {admitCardData.duration || "2 Hrs 45 Min / 3 Hrs 15 Min"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card 3: PASSPORT PHOTO BOX */}
+                <div className="md:col-span-2 flex flex-col">
+                  <div className="flex-1 min-h-[165px] border-2 border-dashed border-slate-400 rounded-xl bg-slate-50/40 p-3 flex flex-col items-center justify-center text-center">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 leading-relaxed">
+                      AFFIX PASSPORT
+                      <br />
+                      SIZE
+                      <br />
+                      PHOTOGRAPH
+                      <br />
+                      HERE
+                    </span>
+                    <span className="text-[9px] font-semibold text-slate-400 mt-2">
+                      (Self Attested)
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Venue Info */}
-              <div className="w-full border border-slate-200 bg-slate-50/50 rounded-xl p-3 mb-4 text-xs">
-                <div className="leading-normal">
-                  <strong className="text-slate-500 font-bold uppercase tracking-wider block mb-0.5">Test Venue / परीक्षा केंद्र:</strong>
-                  <span className="font-black text-slate-900 text-sm block">{admitCardData.centerName}</span>
-                  <span className="text-slate-600 font-medium block mt-0.5">{admitCardData.centerAddress}</span>
-                </div>
-                {(admitCardData.roomNo || admitCardData.seatNo) && (
-                  <div className="flex gap-6 mt-2 pt-1.5 border-t border-slate-200 font-bold text-slate-900">
-                    <p>Room No: <span className="text-blue-700">{admitCardData.roomNo || "—"}</span></p>
-                    <p>Seat No: <span className="text-blue-700">{admitCardData.seatNo || "—"}</span></p>
-                  </div>
+              {/* TEST VENUE CARD */}
+              <div className="mt-4 bg-slate-50/70 border border-slate-200 rounded-xl p-4">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  TEST VENUE:
+                </p>
+                <p className="text-sm md:text-base font-black text-slate-900 mt-1">
+                  {admitCardData.centerName || "—"}
+                  {admitCardData.roomNo ? ` (Room: ${admitCardData.roomNo})` : ""}
+                </p>
+                {admitCardData.centerAddress && (
+                  <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                    {admitCardData.centerAddress}
+                  </p>
                 )}
               </div>
 
-              {/* Instructions */}
-              <div className="border border-blue-200 rounded-xl p-3 bg-blue-50/40 mb-4 page-break-avoid">
-                <div className="flex items-center gap-2 mb-1 border-b border-blue-200 pb-1">
-                  <ShieldAlert className="text-blue-700 shrink-0" size={14} />
-                  <h4 className="text-[11px] font-black uppercase text-blue-900 tracking-wider">महत्वपूर्ण निर्देश / Candidate Instructions</h4>
+              {/* SUBJECT SCHEDULE TABLE (Dynamic based on Excel subjects) */}
+              {scheduleList.length > 0 && (
+                <div className="mt-4 border border-blue-200 rounded-xl overflow-hidden bg-white">
+                  <div className="bg-blue-50/90 border-b border-blue-200 px-4 py-2 flex flex-wrap justify-between items-center">
+                    <span className="text-xs font-black uppercase tracking-wider text-[#1d4ed8]">
+                      EXAMINATION / SUBJECT SCHEDULE
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-600">
+                      Sitting: {admitCardData.sitting || "2nd Sitting"}
+                    </span>
+                  </div>
+                  <table className="w-full border-collapse text-xs text-left">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
+                        <th className="py-2 px-3 w-16">Code</th>
+                        <th className="py-2 px-3">Subject</th>
+                        <th className="py-2 px-3 w-28">Date</th>
+                        <th className="py-2 px-3 w-28">Day</th>
+                        <th className="py-2 px-3 w-24 text-right">Reporting</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {scheduleList.map((item: any, idx: number) => (
+                        <tr key={idx} className="hover:bg-blue-50/30">
+                          <td className="py-2 px-3 font-mono font-bold text-[#1d4ed8]">
+                            {item.code || "—"}
+                          </td>
+                          <td className="py-2 px-3 font-bold text-slate-900">
+                            {item.subject}
+                          </td>
+                          <td className="py-2 px-3 font-semibold text-slate-700">
+                            {item.date || "—"}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">
+                            {item.day || "—"}
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold text-rose-600">
+                            {item.reportingTime || admitCardData.reportingTime || "1:30 PM"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <ul className="list-decimal list-inside text-[10px] text-slate-700 font-semibold space-y-0.5 leading-relaxed pl-1">
-                  <li> परीक्षा केंद्र पर इस <strong className="text-blue-700">Admit Card</strong> को प्रिंट कराकर साथ लाना अनिवार्य है।</li>
-                  <li>परीक्षा शुरू होने के समय से कम से कम <strong>30 मिनट पहले</strong> रिपोर्टिंग समय पर केंद्र पहुंचें।</li>
-                  <li>मोबाइल फोन, स्मार्ट वॉच, कैलकुलेटर या कोई भी इलेक्ट्रॉनिक उपकरण अंदर लाना सख्त निषिद्ध है।</li>
-                  <li>OMR/Answer Sheet भरने के लिए केवल <strong>नीले या काले बॉलपॉइंट पेन</strong> का उपयोग करें।</li>
-                  <li>किसी भी प्रकार की अनुचित साधन (Cheating) का उपयोग करने पर परीक्षा तुरंत रद्द कर दी जाएगी।</li>
-                  <li>सत्यापन के लिए अपना एक वैध सरकारी <strong>पहचान पत्र (ID Proof)</strong> साथ रखें।</li>
-                </ul>
+              )}
+
+              {/* CANDIDATE INSTRUCTIONS BOX (BILINGUAL: HINDI + ENGLISH) */}
+              <div className="mt-4 bg-blue-50/40 border border-blue-200 rounded-xl p-4">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[#1d4ed8] pb-2 mb-2.5 border-b border-blue-100">
+                  <AlertCircle size={15} className="text-[#1d4ed8] shrink-0" />
+                  <span>महत्वपूर्ण निर्देश / CANDIDATE INSTRUCTIONS</span>
+                </div>
+                <ol className="list-decimal list-inside text-[11px] text-slate-700 space-y-1.5 leading-relaxed font-medium">
+                  <li>
+                    परीक्षा केंद्र पर इस <strong className="text-[#1d4ed8]">Admit Card</strong> को प्रिंट कराकर साथ लाना अनिवार्य है। / It is mandatory to bring a printed copy of this <strong className="text-[#1d4ed8]">Admit Card</strong> to the examination centre.
+                  </li>
+                  <li>
+                    परीक्षा शुरू होने के समय से कम से कम <strong className="text-slate-900">30 मिनट पहले</strong> रिपोर्टिंग समय पर केंद्र पहुंचें। / Arrive at the examination centre at least <strong className="text-slate-900">30 minutes prior</strong> to the reporting time.
+                  </li>
+                  <li>
+                    मोबाइल फोन, स्मार्ट वॉच, कैलकुलेटर या कोई भी इलेक्ट्रॉनिक उपकरण अंदर लाना सख्त निषिद्ध है। / Mobile phones, smart watches, calculators, or any other electronic devices are strictly prohibited inside the exam hall.
+                  </li>
+                  <li>
+                    OMR/Answer Sheet भरने के लिए केवल नीले या काले बॉलपॉइंट पेन का उपयोग करें। / Use only a blue or black ballpoint pen to fill out the OMR/Answer Sheet.
+                  </li>
+                  <li>
+                    किसी भी प्रकार की अनुचित साधन (Cheating) का उपयोग करने पर परीक्षा तुरंत रद्द कर दी जाएगी। / Use of any unfair means (cheating) will lead to immediate cancellation of the examination.
+                  </li>
+                  <li>
+                    सत्यापन के लिए अपना एक वैध सरकारी पहचान पत्र <strong className="text-slate-900">(ID Proof)</strong> साथ रखें। / Carry a valid government-issued photo identity card <strong className="text-slate-900">(ID Proof)</strong> for verification.
+                  </li>
+                </ol>
               </div>
 
-              {/* Signatures Section */}
-              <div className="flex justify-between items-end pt-2 text-center text-xs text-slate-600 page-break-avoid summary-footer">
+              {/* FOOTER SIGNATURES & STAMP */}
+              <div className="grid grid-cols-3 items-end pt-12 pb-2 px-2 text-center text-xs">
+                {/* Left: Candidate Signature */}
                 <div>
-                  <div className="w-36 border-b border-slate-400 mx-auto mb-1 h-12"></div>
-                  <p className="font-semibold text-slate-700 text-[10px]">Candidate Signature</p>
+                  <div className="w-40 border-t border-slate-400 mx-auto pt-1.5 font-bold text-slate-700">
+                    Candidate Signature
+                  </div>
                 </div>
-                <div className="text-center text-[9px] text-slate-400 font-mono print:block hidden">
-                  Generated securely via Viraam Vaani 
+
+                {/* Middle: Watermark Text */}
+                <div className="pb-1">
+                  <span className="font-mono text-[10.5px] text-slate-400 tracking-wide">
+                    Generated securely via Viraam Vaani
+                  </span>
                 </div>
-                <div>
-                  {/* Authorized Signatory Box */}
-                  <div className="w-44 border-b-2 border-slate-900 mx-auto mb-1 h-16 flex items-end justify-center relative pb-0.5">
-                    
-                    {/* 🖋️ Signature (Md Adil) */}
-                    <span className="text-[17px] font-serif tracking-tight text-slate-800 italic font-black relative z-10 -mb-1 select-none">
+
+                {/* Right: Approved Stamp + Md Adil Signature */}
+                <div className="relative">
+                  <div className="h-10 flex items-end justify-center relative">
+                    <span className="font-serif italic font-black text-base text-slate-900 relative z-10">
                       Md Adil
                     </span>
-
-                    {/* Stamp */}
-                    <div className="absolute w-36 h-36 -rotate-12 pointer-events-none select-none z-20 -top-10 -left-1 opacity-80 mix-blend-multiply">
-                      <svg viewBox="0 0 200 200" className="w-full h-full text-[#c53030] fill-current">
-                        <defs>
-                          <path id="topArcFixed" d="M 30,100 A 70,70 0 1,1 170,100" />
-                          <path id="bottomArcAdjusted" d="M 25,100 A 75,75 0 0,0 175,100" />
-                        </defs>
-
-                        {/* Outer Double Circle */}
-                        <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" strokeWidth="3" />
-                        <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="1.5" />
-
-                        {/* Inner Dotted Circle */}
-                        <circle cx="100" cy="100" r="62" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="1 3.5" strokeLinecap="round" />
-
-                        {/* Curved Top Text: ★ VIRAAM ★ */}
-                        <text fontSize="13" fontWeight="900" letterSpacing="2.5" fill="currentColor">
-                          <textPath href="#topArcFixed" startOffset="50%" textAnchor="middle">
-                            ★ VIRAAM ★
-                          </textPath>
+                    <div className="absolute -top-11 w-28 h-28 -rotate-12 opacity-80 pointer-events-none text-[#c53030]">
+                      <svg viewBox="0 0 200 200" className="w-full h-full fill-current">
+                        <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" strokeWidth="4" />
+                        <circle cx="100" cy="100" r="82" fill="none" stroke="currentColor" strokeWidth="2" />
+                        <text x="100" y="62" fontSize="16" fontWeight="900" textAnchor="middle">
+                          ★ VIRAAM ★
                         </text>
-
-                        {/* Curved Bottom Text: ★ VAANI ★ */}
-                        <text fontSize="13" fontWeight="900" letterSpacing="2.5" fill="currentColor">
-                          <textPath href="#bottomArcAdjusted" startOffset="50%" textAnchor="middle">
-                            ★ VAANI ★
-                          </textPath>
+                        <rect x="12" y="80" width="176" height="38" fill="none" stroke="currentColor" strokeWidth="3.5" />
+                        <text x="100" y="106" fontSize="22" fontWeight="900" textAnchor="middle">
+                          APPROVED
                         </text>
-
-                        {/* Center Banner */}
-                        <g>
-                          <rect x="5" y="80" width="190" height="40" fill="white" fillOpacity="0.1" />
-                          
-                          {/* Banner Top Double Line */}
-                          <line x1="5" y1="80" x2="195" y2="80" stroke="currentColor" strokeWidth="3.5" />
-                          <line x1="5" y1="85" x2="195" y2="85" stroke="currentColor" strokeWidth="1.5" />
-                          
-                          {/* APPROVED Text */}
-                          <text x="100" y="108" fontSize="23" fontWeight="900" textAnchor="middle" letterSpacing="2.5" fill="currentColor">
-                            APPROVED
-                          </text>
-
-                          {/* Banner Bottom Double Line */}
-                          <line x1="5" y1="115" x2="195" y2="115" stroke="currentColor" strokeWidth="1.5" />
-                          <line x1="5" y1="120" x2="195" y2="120" stroke="currentColor" strokeWidth="3.5" />
-                        </g>
+                        <text x="100" y="148" fontSize="16" fontWeight="900" textAnchor="middle">
+                          ★ VAANI ★
+                        </text>
                       </svg>
                     </div>
-
                   </div>
-                  <p className="font-black text-slate-900 text-[10px]">Authorized Signatory</p>
+                  <div className="w-44 border-t-2 border-slate-900 mx-auto pt-1.5 font-black text-slate-900">
+                    Authorized Signatory
+                  </div>
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* Print Styles */}
+      {/* A4 Print CSS (Single Page Fix - No Blank 2nd Page) */}
       <style jsx global>{`
         @media print {
           @page {
             size: A4 portrait;
-            margin: 12mm 8mm 12mm 8mm;
+            margin: 8mm;
           }
-          
-          body, html {
-            background: #ffffff !important;
-            color: #020617 !important;
+          html,
+          body {
+            height: auto !important;
+            min-height: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
+            background: #ffffff !important;
+            overflow: visible !important;
           }
-
           body * {
             visibility: hidden !important;
           }
-
-          .printable-area, .printable-area * {
+          .print\\:hidden {
+            display: none !important;
+          }
+          .printable-area,
+          .printable-area * {
             visibility: visible !important;
           }
-
           .printable-area {
-            position: relative !important;
-            top: 0 !important;
-            left: 0 !important;
+            position: static !important;
             width: 100% !important;
+            max-width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
           }
-
-          .print\:hidden {
-            display: none !important;
-          }
-
-          .watermark-container {
-            opacity: 0.05 !important;
-          }
-
-          .admit-card-container {
-            border: 2px solid #1d4ed8 !important;
-            padding: 15px !important;
+          .admit-card-sheet {
             box-shadow: none !important;
-            border-radius: 8px !important;
-            width: 100% !important;
-            box-sizing: border-box !important;
-          }
-
-          .photo-details-row {
-            display: flex !important;
-            flex-direction: row !important;
-            align-items: flex-start !important;
-            width: 100% !important;
-          }
-
-          .card-sections-wrapper {
-            display: flex !important;
-            flex-direction: row !important;
-            gap: 10px !important;
-            flex: 1 !important;
-          }
-
-          .student-box, .logistics-box {
-            flex: 1 !important;
-          }
-
-          .photo-box-container {
-            display: flex !important;
-            width: 110px !important;
-            height: 140px !important;
-            border: 2px dashed #94a3b8 !important;
-            background-color: #f8fafc !important;
-          }
-
-          .page-break-avoid {
             page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
-        }
-
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-
-        .animate-fadeIn {
-          animation: fadeIn 0.4s ease-out forwards;
         }
       `}</style>
     </div>

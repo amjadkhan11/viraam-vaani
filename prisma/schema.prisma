@@ -136,29 +136,35 @@ model SarvamApplication {
   createdAt       DateTime @default(now())
 }
 
-
 model AdmitCard {
   id               String   @id @default(uuid())
   // 👤 Student Info
+  admitCardNo      String?  // e.g., VV27-AC-0001
   studentName      String
+  rollCode         String?  // e.g., 74001
   rollNumber       String   @unique
-  registrationNo   String?  // Optional (vikalpik)
-  parentName       String?  // Optional
+  registrationNo   String?  // e.g., VV27-REG-0001
+  parentName       String?  // Father's Name
+  motherName       String?  // Mother's Name
   dob              String   // Date of Birth
-  batch            String   // Class/Batch
-  email            String   // 🔑 Isse student login/verify karega
+  gender           String?  // Male / Female
+  batch            String   // School / Coaching Name
+  email            String   // Student Login Email
   
-  // 📝 Exam Details
-  examName         String
-  examDate         String
-  examDay          String
-  examTime         String
-  reportingTime    String
-  duration         String
+  // 📝 Exam & Sitting Details
+  examName         String   // e.g., BSEB MATRIC MODEL EXAMINATION - 2027
+  sitting          String?  // e.g., 2nd Sitting (द्वितीय)
+  feeStatus        String?  // e.g., PAID (₹229/-)
+  examDate         String?  // Optional (for single-day exams)
+  examDay          String?
+  examTime         String   // e.g., 2:00 PM - 5:00 PM
+  reportingTime    String   // e.g., 1:30 PM
+  duration         String?  // e.g., 3 Hours
+  subjects         Json?    // Array of { code, subject, date, day, reportingTime }
   
   // 📍 Center Details
   centerName       String
-  centerAddress    String
+  centerAddress    String?
   roomNo           String?
   seatNo           String?
 
